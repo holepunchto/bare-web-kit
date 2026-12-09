@@ -1,22 +1,84 @@
 #import <assert.h>
 #import <js.h>
+#import <stdlib.h>
 #import <utf.h>
 
 #import <Foundation/Foundation.h>
 
 #import "registry.h"
 
-static inline NSString *
-bare_web_kit__to_string_no_copy(utf8_t *string, size_t len) {
-  return [[[NSString alloc] initWithBytesNoCopy:string
-                                         length:len
-                                       encoding:NSUTF8StringEncoding
-                                   freeWhenDone:YES] autorelease];
+static bool
+bare_web_kit__read_bool(js_env_t *env, js_value_t *value, const char *name, bool *result) {
+  int err;
+
+  js_value_type_t type;
+  err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  if (type != js_boolean) {
+    err = js_throw_type_errorf(env, NULL, "Expected a boolean for '%s'", name);
+    assert(err == 0);
+
+    return false;
+  }
+
+  err = js_get_value_bool(env, value, result);
+  assert(err == 0);
+
+  return true;
 }
 
-static inline NSURL *
-bare_web_kit__to_url_no_copy(utf8_t *string, size_t len) {
-  return [NSURL URLWithString:bare_web_kit__to_string_no_copy(string, len)];
+static bool
+bare_web_kit__read_string(js_env_t *env, js_value_t *value, const char *name, NSString **result) {
+  int err;
+
+  js_value_type_t type;
+  err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  if (type != js_string) {
+    err = js_throw_type_errorf(env, NULL, "Expected a string for '%s'", name);
+    assert(err == 0);
+
+    return false;
+  }
+
+  size_t len;
+  err = js_get_value_string_utf8(env, value, NULL, 0, &len);
+  assert(err == 0);
+
+  utf8_t *data = malloc(len + 1);
+
+  err = js_get_value_string_utf8(env, value, data, len + 1, NULL);
+  assert(err == 0);
+
+  *result = [[[NSString alloc] initWithBytesNoCopy:data length:len encoding:NSUTF8StringEncoding freeWhenDone:YES] autorelease];
+
+  return true;
+}
+
+// A URL, or `nil` for `null` and `undefined`. JavaScript has already checked the
+// URL, so it parses.
+static bool
+bare_web_kit__read_nullable_url(js_env_t *env, js_value_t *value, const char *name, NSURL **result) {
+  int err;
+
+  js_value_type_t type;
+  err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  if (type == js_null || type == js_undefined) {
+    *result = nil;
+
+    return true;
+  }
+
+  NSString *string;
+  if (!bare_web_kit__read_string(env, value, name, &string)) return false;
+
+  *result = [NSURL URLWithString:string];
+
+  return true;
 }
 
 static bool

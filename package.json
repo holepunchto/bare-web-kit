@@ -44,6 +44,7 @@
     "require-asset": "^1.1.0"
   },
   "devDependencies": {
+    "bare-foundation": "^0.2.0",
     "brittle": "^3.18.0",
     "cmake-bare": "^1.6.5",
     "lunte": "^1.8.4",

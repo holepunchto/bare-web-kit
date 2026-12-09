@@ -1,3 +1,4 @@
+import Navigation = require('./lib/navigation')
 import WebView = require('./lib/web-view')
 
-export { WebView }
+export { Navigation, WebView }

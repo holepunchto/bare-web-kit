@@ -44,21 +44,11 @@ bare_web_kit_web_view_init(js_env_t *env, js_callback_info_t *info) {
 
   assert(argc == 5);
 
-  double x;
-  err = js_get_value_double(env, argv[0], &x);
-  assert(err == 0);
-
-  double y;
-  err = js_get_value_double(env, argv[1], &y);
-  assert(err == 0);
-
-  double width;
-  err = js_get_value_double(env, argv[2], &width);
-  assert(err == 0);
-
-  double height;
-  err = js_get_value_double(env, argv[3], &height);
-  assert(err == 0);
+  double x, y, width, height;
+  if (!bare_web_kit__read_double(env, argv[0], "x", &x)) return NULL;
+  if (!bare_web_kit__read_double(env, argv[1], "y", &y)) return NULL;
+  if (!bare_web_kit__read_double(env, argv[2], "width", &width)) return NULL;
+  if (!bare_web_kit__read_double(env, argv[3], "height", &height)) return NULL;
 
   js_value_t *result;
 
@@ -114,8 +104,7 @@ bare_web_kit_web_view_inspectable(js_env_t *env, js_callback_info_t *info) {
       assert(err == 0);
     } else {
       bool inspectable;
-      err = js_get_value_bool(env, argv[1], &inspectable);
-      assert(err == 0);
+      if (!bare_web_kit__read_bool(env, argv[1], "inspectable", &inspectable)) return NULL;
 
       if (@available(macOS 13.3, iOS 16.4, *)) {
         web_view.inspectable = inspectable;
@@ -205,21 +194,18 @@ bare_web_kit_web_view_load_request(js_env_t *env, js_callback_info_t *info) {
   void *handle;
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
-  size_t url_len;
-  err = js_get_value_string_utf8(env, argv[1], NULL, 0, &url_len);
-  assert(err == 0);
+  void *request;
+  if (bare_foundation_read_type(env, registry, argv[1], "request", [NSURLRequest class], &request) < 0) return NULL;
 
-  utf8_t *url = malloc(url_len);
-  err = js_get_value_string_utf8(env, argv[1], url, url_len, NULL);
-  assert(err == 0);
+  js_value_t *result;
 
   @autoreleasepool {
     BareWebView *web_view = (__bridge BareWebView *) handle;
 
-    [web_view loadRequest:[NSURLRequest requestWithURL:bare_web_kit__to_url_no_copy(url, url_len)]];
+    result = bare_foundation_bridge(env, registry, [web_view loadRequest:(__bridge NSURLRequest *) request]);
   }
 
-  return NULL;
+  return result;
 }
 
 static js_value_t *
@@ -238,30 +224,21 @@ bare_web_kit_web_view_load_html_string(js_env_t *env, js_callback_info_t *info) 
   void *handle;
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
-  size_t html_len;
-  err = js_get_value_string_utf8(env, argv[1], NULL, 0, &html_len);
-  assert(err == 0);
+  NSString *string;
+  if (!bare_web_kit__read_string(env, argv[1], "string", &string)) return NULL;
 
-  utf8_t *html = malloc(html_len);
-  err = js_get_value_string_utf8(env, argv[1], html, html_len, NULL);
-  assert(err == 0);
+  NSURL *base_url;
+  if (!bare_web_kit__read_nullable_url(env, argv[2], "baseURL", &base_url)) return NULL;
 
-  size_t base_url_len;
-  err = js_get_value_string_utf8(env, argv[2], NULL, 0, &base_url_len);
-  assert(err == 0);
-
-  utf8_t *base_url = malloc(base_url_len);
-  err = js_get_value_string_utf8(env, argv[2], base_url, base_url_len, NULL);
-  assert(err == 0);
+  js_value_t *result;
 
   @autoreleasepool {
     BareWebView *web_view = (__bridge BareWebView *) handle;
 
-    [web_view loadHTMLString:bare_web_kit__to_string_no_copy(html, html_len)
-                     baseURL:bare_web_kit__to_url_no_copy(base_url, base_url_len)];
+    result = bare_foundation_bridge(env, registry, [web_view loadHTMLString:string baseURL:base_url]);
   }
 
-  return NULL;
+  return result;
 }
 
 static js_value_t *
@@ -280,13 +257,15 @@ bare_web_kit_web_view_reload(js_env_t *env, js_callback_info_t *info) {
   void *handle;
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
+  js_value_t *result;
+
   @autoreleasepool {
     BareWebView *web_view = (__bridge BareWebView *) handle;
 
-    [web_view reload];
+    result = bare_foundation_bridge(env, registry, [web_view reload]);
   }
 
-  return NULL;
+  return result;
 }
 
 static js_value_t *
@@ -305,13 +284,15 @@ bare_web_kit_web_view_reload_from_origin(js_env_t *env, js_callback_info_t *info
   void *handle;
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
+  js_value_t *result;
+
   @autoreleasepool {
     BareWebView *web_view = (__bridge BareWebView *) handle;
 
-    [web_view reloadFromOrigin];
+    result = bare_foundation_bridge(env, registry, [web_view reloadFromOrigin]);
   }
 
-  return NULL;
+  return result;
 }
 
 static js_value_t *
