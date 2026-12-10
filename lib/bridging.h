@@ -6,6 +6,7 @@
 #import <Foundation/Foundation.h>
 
 #import "registry.h"
+#import "values.h"
 
 static bool
 bare_web_kit__read_bool(js_env_t *env, js_value_t *value, const char *name, bool *result) {
@@ -43,22 +44,13 @@ bare_web_kit__read_string(js_env_t *env, js_value_t *value, const char *name, NS
     return false;
   }
 
-  size_t len;
-  err = js_get_value_string_utf8(env, value, NULL, 0, &len);
-  assert(err == 0);
-
-  utf8_t *data = malloc(len + 1);
-
-  err = js_get_value_string_utf8(env, value, data, len + 1, NULL);
-  assert(err == 0);
-
-  *result = [[[NSString alloc] initWithBytesNoCopy:data length:len encoding:NSUTF8StringEncoding freeWhenDone:YES] autorelease];
+  *result = bare_foundation_to_string(env, value);
 
   return true;
 }
 
-// A URL, or `nil` for `null` and `undefined`. JavaScript has already checked the
-// URL, so it parses.
+// A URL, or `nil` for `null`. JavaScript has already checked the URL, but
+// before macOS 14 and iOS 17 `NSURL` rejects some characters that it allows.
 static bool
 bare_web_kit__read_nullable_url(js_env_t *env, js_value_t *value, const char *name, NSURL **result) {
   int err;
@@ -67,7 +59,7 @@ bare_web_kit__read_nullable_url(js_env_t *env, js_value_t *value, const char *na
   err = js_typeof(env, value, &type);
   assert(err == 0);
 
-  if (type == js_null || type == js_undefined) {
+  if (type == js_null) {
     *result = nil;
 
     return true;
@@ -77,6 +69,13 @@ bare_web_kit__read_nullable_url(js_env_t *env, js_value_t *value, const char *na
   if (!bare_web_kit__read_string(env, value, name, &string)) return false;
 
   *result = [NSURL URLWithString:string];
+
+  if (*result == nil) {
+    err = js_throw_type_errorf(env, NULL, "Expected a valid URL for '%s'", name);
+    assert(err == 0);
+
+    return false;
+  }
 
   return true;
 }
